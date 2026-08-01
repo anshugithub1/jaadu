@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+
+logs/*.log
+
+dist/
+build/
+
+*.spec
+
+.idea/
+.vscode/
+
+.env
+
+config/paired_devices.json

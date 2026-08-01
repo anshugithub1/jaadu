@@ -1,0 +1,11 @@
+{
+  "device_name": "My Laptop",
+  "server_url": "ws://127.0.0.1:8000",
+  "auto_start": true,
+  "auto_reconnect": true,
+  "jpeg_quality": 55,
+  "maximum_width": 1280,
+  "fps_idle": 2,
+  "fps_active": 10,
+  "debug": false
+}
