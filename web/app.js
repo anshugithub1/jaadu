@@ -6,10 +6,18 @@ const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 
 const socket = new WebSocket(`${protocol}//${window.location.host}/ws/browser`);
 
-// We receive JSON and Binary
 socket.binaryType = "blob";
 
 let currentFrame = null;
+
+// ----------------------------------------------------
+// Mouse
+// ----------------------------------------------------
+
+let lastMouseEvent = 0;
+let sequence = 0;
+
+const MOUSE_INTERVAL_MS = 16;
 
 // ----------------------------------------------------
 // Connected
@@ -30,8 +38,6 @@ socket.onopen = () => {
 // ----------------------------------------------------
 
 socket.onmessage = (event) => {
-  // ---------------- Binary Frame ----------------
-
   if (typeof event.data !== "string") {
     if (currentFrame) {
       URL.revokeObjectURL(currentFrame);
@@ -44,51 +50,110 @@ socket.onmessage = (event) => {
     return;
   }
 
-  // ---------------- JSON ----------------
-
   const data = JSON.parse(event.data);
 
   messages.textContent += JSON.stringify(data, null, 2) + "\n\n";
 };
 
+// ----------------------------------------------------
+// Mouse Move
+// ----------------------------------------------------
 
+screen.addEventListener("mousemove", (event) => {
+  if (socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
 
-//-------------------------------------------------------------
+  const now = performance.now();
 
-// socket.onmessage = async (event) => {
-//   // ---------------- Binary JPEG ----------------
+  if (now - lastMouseEvent < MOUSE_INTERVAL_MS) {
+    return;
+  }
 
-//   if (event.data instanceof Blob) {
-//     if (currentFrame !== null) {
-//       URL.revokeObjectURL(currentFrame);
-//     }
+  lastMouseEvent = now;
 
-//     currentFrame = URL.createObjectURL(event.data);
+  const rect = screen.getBoundingClientRect();
 
-//     screen.src = currentFrame;
+  let normalizedX = (event.clientX - rect.left) / rect.width;
 
-//     return;
-//   }
+  let normalizedY = (event.clientY - rect.top) / rect.height;
 
-//   // ---------------- JSON ----------------
+  normalizedX = Math.max(0, Math.min(1, normalizedX));
 
-//   const data = JSON.parse(event.data);
+  normalizedY = Math.max(0, Math.min(1, normalizedY));
 
-//   messages.textContent += JSON.stringify(data, null, 2) + "\n\n";
-// };
+  socket.send(
+    JSON.stringify({
+      type: "mouse_move",
+      seq: sequence++,
+      x: normalizedX,
+      y: normalizedY,
+    }),
+  );
+});
 
-// // ----------------------------------------------------
-// // Closed
-// // ----------------------------------------------------
+// ----------------------------------------------------
+// Left Click
+// ----------------------------------------------------
 
-// socket.onclose = () => {
-//   status.textContent = "Disconnected";
-// };
+screen.addEventListener("click", () => {
+  if (socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
 
-// // ----------------------------------------------------
-// // Error
-// // ----------------------------------------------------
+  socket.send(
+    JSON.stringify({
+      type: "left_click",
+    }),
+  );
+});
 
-// socket.onerror = () => {
-//   status.textContent = "Error";
-// };
+// ----------------------------------------------------
+// Right Click
+// ----------------------------------------------------
+
+screen.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+
+  if (socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  socket.send(
+    JSON.stringify({
+      type: "right_click",
+    }),
+  );
+});
+
+// ----------------------------------------------------
+// Double Click
+// ----------------------------------------------------
+
+screen.addEventListener("dblclick", () => {
+  if (socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  socket.send(
+    JSON.stringify({
+      type: "double_click",
+    }),
+  );
+});
+
+// ----------------------------------------------------
+// Closed
+// ----------------------------------------------------
+
+socket.onclose = () => {
+  status.textContent = "Disconnected";
+};
+
+// ----------------------------------------------------
+// Error
+// ----------------------------------------------------
+
+socket.onerror = () => {
+  status.textContent = "Error";
+};

@@ -8,14 +8,15 @@ from shared.logger import get_logger
 
 class ConnectionManager:
     def __init__(self) -> None:
+
         self.logger = get_logger("connection_manager")
 
         self.browser: WebSocket | None = None
         self.agent: WebSocket | None = None
 
-    # ------------------------------------------------------------------
+    # ==========================================================
     # Browser
-    # ------------------------------------------------------------------
+    # ==========================================================
 
     async def connect_browser(
         self,
@@ -36,6 +37,7 @@ class ConnectionManager:
         )
 
         if self.agent is not None:
+
             await websocket.send_json(
                 {
                     "type": "agent_status",
@@ -49,9 +51,9 @@ class ConnectionManager:
 
         self.browser = None
 
-    # ------------------------------------------------------------------
+    # ==========================================================
     # Agent
-    # ------------------------------------------------------------------
+    # ==========================================================
 
     async def connect_agent(
         self,
@@ -65,6 +67,7 @@ class ConnectionManager:
         self.logger.info("Agent connected")
 
         if self.browser is not None:
+
             await self.browser.send_json(
                 {
                     "type": "agent_status",
@@ -78,61 +81,69 @@ class ConnectionManager:
 
         self.agent = None
 
-        if (
-            self.browser is not None
-            and self.browser.client_state == WebSocketState.CONNECTED
-        ):
-            # Fire and forget is fine here because disconnect is synchronous.
-            # We'll make this async in a later milestone if needed.
-            pass
-
-    # ------------------------------------------------------------------
+    # ==========================================================
     # Browser Messages
-    # ------------------------------------------------------------------
+    # ==========================================================
 
     async def handle_browser_message(
         self,
         message: dict,
     ) -> None:
 
-        self.logger.info(f"Browser says: {message}")
-
-        if self.browser is None:
-            return
+        self.logger.debug(
+            "Browser -> %s",
+            message,
+        )
 
         message_type = message.get("type")
 
+        # Initial handshake
+
         if message_type == "hello":
 
-            await self.browser.send_json(
-                {
-                    "type": "hello_ack",
-                    "message": "Hello received.",
-                }
-            )
+            if self.browser is not None:
 
-    # ------------------------------------------------------------------
+                await self.browser.send_json(
+                    {
+                        "type": "hello_ack",
+                        "message": "Hello received.",
+                    }
+                )
+
+            return
+
+        # Everything else is forwarded to the agent.
+
+        if self.agent is None:
+            return
+
+        if self.agent.client_state != WebSocketState.CONNECTED:
+            return
+
+        await self.agent.send_json(message)
+
+    # ==========================================================
     # Agent Messages
-    # ------------------------------------------------------------------
+    # ==========================================================
 
     async def handle_agent_message(
         self,
         message: dict,
     ) -> None:
 
-        self.logger.info(f"Agent says: {message}")
+        self.logger.debug(
+            "Agent -> %s",
+            message,
+        )
 
-    # ------------------------------------------------------------------
+    # ==========================================================
     # Screen Frames
-    # ------------------------------------------------------------------
+    # ==========================================================
 
     async def handle_agent_frame(
         self,
         frame: bytes,
     ) -> None:
-        """
-        Forward a JPEG frame from the agent to the browser.
-        """
 
         if self.browser is None:
             return

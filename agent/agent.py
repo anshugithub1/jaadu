@@ -7,6 +7,7 @@ import websockets
 
 from agent.capture import ScreenCapture
 from agent.config_loader import config
+from agent.input_controller import input_controller
 from agent.reconnect import wait_before_retry
 from shared.logger import get_logger
 
@@ -32,9 +33,11 @@ async def send_frames(
 
     while True:
 
-        frame, _, _ = capture.capture_frame()
+        jpeg_bytes, _, _ = await asyncio.to_thread(
+            capture.capture_frame
+        )
 
-        await websocket.send(frame)
+        await websocket.send(jpeg_bytes)
 
         await asyncio.sleep(0.1)
 
@@ -48,8 +51,6 @@ async def receive_messages(
 ) -> None:
     """
     Receive commands from the server.
-
-    Mouse control will be implemented here.
     """
 
     logger.info("Command listener started.")
@@ -58,19 +59,14 @@ async def receive_messages(
 
         message = await websocket.recv()
 
-        # At the moment only JSON messages exist.
-
         if isinstance(message, bytes):
             continue
 
-        data = json.loads(message)
+        command = json.loads(message)
 
-        logger.info(
-            "Received command: %s",
-            data,
-        )
+        logger.info("Received command: %s", command)
 
-        # Mouse handling will be added here.
+        input_controller.handle(command)
 
 
 # ----------------------------------------------------
@@ -83,9 +79,7 @@ async def run_agent() -> None:
 
         try:
 
-            logger.info(
-                "Connecting to server..."
-            )
+            logger.info("Connecting to server...")
 
             async with websockets.connect(
                 SERVER_URI,
