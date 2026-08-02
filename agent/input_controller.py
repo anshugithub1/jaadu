@@ -59,6 +59,12 @@ class InputController:
 
                     self.double_click()
 
+                case "scroll":
+
+                    self.scroll(
+                        command.get("deltaY", 0),
+                    )
+
                 case _:
 
                     logger.warning(
@@ -118,6 +124,20 @@ class InputController:
         logger.info("Mouse Up")
 
         pyautogui.mouseUp()
+
+    def scroll(
+        self,
+        delta_y: float,
+    ) -> None:
+
+        logger.info(
+            "Scroll %.2f",
+            delta_y,
+        )
+
+        pyautogui.scroll(
+            int(-delta_y),
+        )
 
     # ----------------------------------------------------
     # High-level Mouse

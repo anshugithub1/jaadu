@@ -33,6 +33,12 @@ body {
 
 #screen {
 
+    touch-action: none;
+
+    user-select: none;
+    
+    -webkit-user-select: none;
+
     max-width: 100%;
 
     border: 2px solid #444;
@@ -40,4 +46,5 @@ body {
     border-radius: 8px;
 
     box-shadow: 0 0 10px rgba(0,0,0,.35);
+
 }
