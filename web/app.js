@@ -16,6 +16,7 @@ let currentFrame = null;
 
 let lastMouseEvent = 0;
 let sequence = 0;
+let suppressNextClick = false;
 
 const MOUSE_INTERVAL_MS = 16;
 
@@ -93,10 +94,94 @@ screen.addEventListener("mousemove", (event) => {
 });
 
 // ----------------------------------------------------
-// Left Click
+// Touch (mobile) — translate touch events to mouse ops
 // ----------------------------------------------------
 
-screen.addEventListener("click", () => {
+// Disable default touch actions on the screen element so touches map directly
+// to remote mouse events (prevents double-tap-to-zoom and 300ms click delay).
+screen.style.touchAction = "none";
+
+// touchstart -> move cursor then press (mouse_down)
+screen.addEventListener(
+  "touchstart",
+  (event) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    // Allow preventing default behavior; listener must be non-passive.
+    event.preventDefault();
+    suppressNextClick = true;
+    const touch = event.touches[0];
+    const rect = screen.getBoundingClientRect();
+    let nx = (touch.clientX - rect.left) / rect.width;
+    let ny = (touch.clientY - rect.top) / rect.height;
+    nx = Math.max(0, Math.min(1, nx));
+    ny = Math.max(0, Math.min(1, ny));
+    socket.send(
+      JSON.stringify({ type: "mouse_move", seq: sequence++, x: nx, y: ny }),
+    );
+    socket.send(JSON.stringify({ type: "mouse_down" }));
+  },
+  { passive: false },
+);
+
+// touchmove -> throttled mouse_move
+screen.addEventListener(
+  "touchmove",
+  (event) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    event.preventDefault();
+    const touch = event.touches[0];
+    const rect = screen.getBoundingClientRect();
+    let nx = (touch.clientX - rect.left) / rect.width;
+    let ny = (touch.clientY - rect.top) / rect.height;
+    nx = Math.max(0, Math.min(1, nx));
+    ny = Math.max(0, Math.min(1, ny));
+    const now = performance.now();
+    if (now - lastMouseEvent < MOUSE_INTERVAL_MS) return;
+    lastMouseEvent = now;
+    socket.send(
+      JSON.stringify({ type: "mouse_move", seq: sequence++, x: nx, y: ny }),
+    );
+  },
+  { passive: false },
+);
+
+// touchend -> release (mouse_up)
+screen.addEventListener(
+  "touchend",
+  (event) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    event.preventDefault();
+    socket.send(JSON.stringify({ type: "mouse_up" }));
+    window.setTimeout(() => {
+      suppressNextClick = false;
+    }, 0);
+  },
+  { passive: false },
+);
+
+screen.addEventListener(
+  "touchcancel",
+  (event) => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    event.preventDefault();
+    socket.send(JSON.stringify({ type: "mouse_up" }));
+    suppressNextClick = false;
+  },
+  { passive: false },
+);
+
+// ----------------------------------------------------
+// Left Click (desktop fallback)
+// ----------------------------------------------------
+
+screen.addEventListener("click", (event) => {
+  if (suppressNextClick) {
+    event.preventDefault();
+    event.stopPropagation();
+    suppressNextClick = false;
+    return;
+  }
+
   if (socket.readyState !== WebSocket.OPEN) {
     return;
   }
